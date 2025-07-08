@@ -23,30 +23,22 @@ class DlnaDialog extends StatefulWidget {
 class _DlnaDialogState extends State<DlnaDialog> {
   PositionParser? position;
   TextEditingController videoUrl = TextEditingController();
-  Timer timer = Timer(const Duration(seconds: 1), () {});
-
+  StreamSubscription<PositionParser>? positionSubscription;
   @override
   void initState() {
     super.initState();
-    callback(_) async {
-      try {
-        final text = await widget.dev.position();
-        final p = PositionParser(text);
-        setState(() {
-          position = p;
-        });
-      } catch (e) {
-        toast("update play progress failed: $e");
-      }
-    }
-
-    timer = Timer.periodic(const Duration(seconds: 5), callback);
-    callback(null);
+    widget.dev.positionPoller.start();
+    positionSubscription = widget.dev.currPosition.stream.listen((v) {
+      setState(() {
+        position = v;
+      });
+    });
   }
 
   @override
   void dispose() {
-    timer.cancel();
+    widget.dev.positionPoller.stop();
+    positionSubscription?.cancel();
     super.dispose();
   }
 
@@ -151,17 +143,15 @@ class _DlnaDialogState extends State<DlnaDialog> {
           toast("请输入http地址");
           return;
         }
-        try {
-          await widget.dev.setUrl(v);
-          await widget.dev.play();
-        } catch (e) {
+        onError(e) {
+          print(e);
           toast("$e");
         }
+
+        widget.dev.setUrl(v).then((value) {
+          return widget.dev.play().then((v2) {}, onError: onError);
+        }, onError: onError);
         Navigator.pop(context);
-        Timer(const Duration(seconds: 2), () async {
-          final text = await widget.dev.position();
-          position = PositionParser(text);
-        });
       },
     );
     final content = widget.videoId != null && widget.videoId!.isNotEmpty

@@ -32,7 +32,8 @@ dependencies:
 
   u2flutter_player:
     path: /Users/inmu/data/git/flutter/u2flutter_player
-  dlna_dart: '>=0.0.8'
+  dlna_dart: 
+    path: /Users/inmu/data/git/flutter/dlna_dart
   mediaindex_dart: '>=0.0.2'
   shared_preferences: '>=2.5.3'
   path_provider: '>=2.1.5'
