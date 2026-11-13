@@ -1,31 +1,33 @@
-class CacheItem {
-  dynamic value;
-  int expire;
+class CacheItem<T> {
   CacheItem(this.value, this.expire);
+  final T value;
+  final int expire;
 }
 
 class CacheManager {
-  final cache = <String, CacheItem>{};
+  final _cache = <String, CacheItem<Object?>>{};
 
-  void set(String key, dynamic value, [int ttl = 3600]) {
-    int t = DateTime.now().millisecondsSinceEpoch + ttl * 1000;
-    cache[key] = CacheItem(value, t);
+  void set(String key, Object? value, [int ttl = 3600]) {
+    _cache[key] = CacheItem(
+      value,
+      DateTime.now().millisecondsSinceEpoch + ttl * 1000,
+    );
   }
 
-  dynamic get(String key) {
-    int t = DateTime.now().millisecondsSinceEpoch;
-    CacheItem? item = cache[key];
-    if (item != null) {
-      if (item.expire > t) {
-        return item.value;
-      } else {
-        expire();
-      }
+  T? get<T>(String key) {
+    final item = _cache[key];
+    if (item == null) return null;
+    if (item.expire > DateTime.now().millisecondsSinceEpoch) {
+      return item.value as T?;
     }
+    expire();
+    return null;
   }
+
+  void clear() => _cache.clear();
 
   void expire() {
-    int t = DateTime.now().millisecondsSinceEpoch;
-    cache.removeWhere((key, value) => value.expire < t);
+    final t = DateTime.now().millisecondsSinceEpoch;
+    _cache.removeWhere((_, v) => v.expire < t);
   }
 }

@@ -1,32 +1,30 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+abstract final class PrefKeys {
+  static const baseUrl = 'baseurl';
+  static const videoUrl = 'videourl';
+  static const queryHistory = 'query_history';
+  static const favVideoIds = 'fav_vids';
+  static const favChannelIds = 'fav_cids';
+}
+
 class Store {
-  static Future<bool> setString(String key, String value) async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    return await prefs.setString(key, value);
-  }
+  static SharedPreferences? _prefs;
 
-  static Future<bool> setSet(String key, Set<String> value) async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    return await prefs.setStringList(key, value.toList());
-  }
+  static Future<SharedPreferences> get _db async =>
+      _prefs ??= await SharedPreferences.getInstance();
 
-  static Future<String?>? getString(String key) async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    return prefs.getString(key);
-  }
+  static Future<bool> setString(String key, String value) async =>
+      (await _db).setString(key, value);
 
-  static Future<Set<String>> getSet(String key) async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    final r = prefs.getStringList(key);
-    if (r == null) {
-      return <String>{};
-    }
-    return r.toSet();
-  }
+  static Future<bool> setSet(String key, Set<String> value) async =>
+      (await _db).setStringList(key, value.toList());
 
-  static Future<bool> remove(String key) async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    return await prefs.remove(key);
-  }
+  static Future<String?> getString(String key) async =>
+      (await _db).getString(key);
+
+  static Future<Set<String>> getSet(String key) async =>
+      (await _db).getStringList(key)?.toSet() ?? {};
+
+  static Future<bool> remove(String key) async => (await _db).remove(key);
 }

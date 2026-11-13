@@ -1,22 +1,23 @@
-import 'package:flutter/material.dart';
-import 'pages/MainPage.dart';
-import 'pages/FavoritesPage.dart';
-import 'pages/PlayPage.dart';
-import 'pages/PlayerPage.dart';
-import 'pages/SettingsPage.dart';
-import 'pages/AboutPage.dart';
-import 'pages/SharePage.dart';
-import 'pages/ChannelPage.dart';
-import 'pages/CListVideos.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'pages/about_page.dart';
+import 'pages/c_list_videos.dart';
+import 'pages/channel_page.dart';
+import 'pages/favorites_page.dart';
+import 'pages/main_page.dart';
+import 'pages/play_page.dart';
+import 'pages/player_page.dart';
+import 'pages/settings_page.dart';
+import 'pages/share_page.dart';
 
 final Map<String, WidgetBuilder> routes = {
-  "/": (c) => const MainPage(),
-  '/favorites': (c) => const FavoritesPage(),
-  '/share': (c) => const SharePage(),
-  '/channel': (c) => ChannelPage(),
-  '/listvideos': (c) => const CListVideos(),
-  '/play': (c) => const PlayPage(),
-  '/player': (c) => const PlayerPage(),
-  '/about': (c) => const AboutPage(),
-  '/settings': (c) => const SettingsPage(),
+  '/': (_) => const MainPage(),
+  '/favorites': (_) => const FavoritesPage(),
+  '/share': (_) => const SharePage(),
+  '/channel': (_) => const ChannelPage(),
+  '/listvideos': (_) => const CListVideos(),
+  '/play': (_) => const PlayPage(),
+  '/player': (_) => const PlayerPage(),
+  '/about': (_) => const AboutPage(),
+  '/settings': (_) => const SettingsPage(),
 };

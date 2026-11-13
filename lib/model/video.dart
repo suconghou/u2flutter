@@ -1,6 +1,5 @@
 class PageData {
-  List list;
-  String pageToken;
-  bool error;
-  PageData(this.list, this.pageToken, [this.error = false]);
+  const PageData(this.list, this.pageToken);
+  final List<dynamic> list;
+  final String pageToken;
 }

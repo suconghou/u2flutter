@@ -1,70 +1,60 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class Toast {
-  static OverlayEntry? _overlayEntry; //toast靠它加到屏幕上
-  static bool _showing = false; //toast是否正在showing
-  static DateTime _startedTime =
-      DateTime.now(); //开启一个新toast的当前时间，用于对比是否已经展示了足够时间
-  static String _msg = "";
-  static late BuildContext context;
-  static void toast(String msg) async {
-    _msg = msg;
-    _startedTime = DateTime.now();
-    //获取OverlayState
-    OverlayState overlayState = Overlay.of(context, rootOverlay: true);
-    _showing = true;
-    if (_overlayEntry == null) {
-      _overlayEntry = OverlayEntry(
-        builder: (BuildContext context) => Positioned(
-          //top值，可以改变这个值来改变toast在屏幕中的位置
-          top: MediaQuery.of(context).size.height * 2 / 3,
-          child: Container(
-            alignment: Alignment.center,
-            width: MediaQuery.of(context).size.width,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 80.0),
-              child: AnimatedOpacity(
-                opacity: _showing ? 1.0 : 0.0, //目标透明度
-                duration: _showing
-                    ? const Duration(milliseconds: 100)
-                    : const Duration(milliseconds: 400),
-                child: _buildToastWidget(),
+final navigatorKey = GlobalKey<NavigatorState>();
+final toastOverlayKey = GlobalKey<OverlayState>();
+
+OverlayEntry? _entry;
+int _seq = 0;
+
+void toast(String msg) {
+  final overlay = toastOverlayKey.currentState;
+  if (overlay == null) return;
+
+  _entry?.remove();
+  _entry = null;
+  final seq = ++_seq;
+
+  final entry = OverlayEntry(
+    builder: (context) {
+      final width = MediaQuery.sizeOf(context).width;
+      return IgnorePointer(
+        child: Material(
+          color: Colors.transparent,
+          child: SafeArea(
+            child: Align(
+              alignment: const Alignment(0, 0.15),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: width * 0.78),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.82),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: Text(
+                      msg,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 14, color: Colors.white),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
         ),
       );
-      overlayState.insert(_overlayEntry!);
-    } else {
-      //重新绘制UI，类似setState
-      _overlayEntry!.markNeedsBuild();
-    }
-    await Future.delayed(const Duration(milliseconds: 2000)); //等待两秒
+    },
+  );
 
-    //2秒后 到底消失不消失
-    if (DateTime.now().difference(_startedTime).inMilliseconds >= 2000) {
-      _showing = false;
-      _overlayEntry!.markNeedsBuild();
-    }
-  }
-
-  //toast绘制
-  static Center _buildToastWidget() {
-    return Center(
-      child: Card(
-        color: Colors.black87,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 5.0),
-          child: Text(
-            _msg,
-            style: const TextStyle(fontSize: 14.0, color: Colors.white),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-void toast(String msg) {
-  Toast.toast(msg);
+  _entry = entry;
+  overlay.insert(entry);
+  Future<void>.delayed(const Duration(seconds: 2), () {
+    if (seq != _seq) return;
+    entry.remove();
+    if (_entry == entry) _entry = null;
+  });
 }
