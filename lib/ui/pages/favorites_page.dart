@@ -20,10 +20,7 @@ class FavoritesPage extends StatelessWidget {
             ],
           ),
         ),
-        body: ColoredBox(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          child: const TabBarView(children: [FavVideoList(), FavChannelList()]),
-        ),
+        body: const TabBarView(children: [FavVideoList(), FavChannelList()]),
       ),
     );
   }

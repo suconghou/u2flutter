@@ -4,12 +4,11 @@ import 'dart:io';
 import '../utils/cache.dart';
 import '../utils/store.dart';
 
-const _defaultApi = 'https://r.suconghou.cn/video/api/v3/';
-const _defaultStream =
-    'https://v.173aft.com/video/;https://u2worker.deno.dev/video/';
+const defaultApiBase = 'https://r.suconghou.cn/video/api/v3/';
+const defaultStreamBase = 'http://43.172.68.245/stream/video/';
 
 late Uri _base;
-String streambase = _defaultStream;
+String streambase = defaultStreamBase;
 bool _ready = false;
 
 class _DataApi {
@@ -24,7 +23,7 @@ class _DataApi {
   Future<Uri> initBaseUrl() async {
     final baseUrl = (await Store.getString(PrefKeys.baseUrl))?.trim();
     final apiBase = (baseUrl == null || baseUrl.isEmpty)
-        ? _defaultApi
+        ? defaultApiBase
         : baseUrl;
     _base = Uri.parse(apiBase.endsWith('/') ? apiBase : '$apiBase/');
     final sbase = (await Store.getString(PrefKeys.videoUrl))?.trim();
@@ -35,7 +34,7 @@ class _DataApi {
               .where((e) => e.isNotEmpty)
               .map((e) => e.endsWith('/') ? e : '$e/')
               .join(';')
-        : _defaultStream;
+        : defaultStreamBase;
     _ready = true;
     return _base;
   }

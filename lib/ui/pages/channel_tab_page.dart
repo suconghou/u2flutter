@@ -37,47 +37,45 @@ class ChannelTabPage extends StatelessWidget {
           bottom: TabBar(tabs: [for (final f in _tabs) Tab(text: f)]),
         ),
         endDrawer: Drawer(
-          child: ListView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 40, bottom: 20),
-                child: Text(
+          width: 280,
+          child: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+              children: [
+                Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 22),
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(10),
-                child: ListBody(
+                const SizedBox(height: 16),
+                Text('创建于$pubTime'),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    Text('创建于$pubTime', style: const TextStyle(fontSize: 14)),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        Text(
-                          count,
-                          style: TextStyle(color: scheme.error, fontSize: 14),
-                        ),
-                        Text(
-                          subCount,
-                          style: TextStyle(color: scheme.primary, fontSize: 14),
-                        ),
-                        Text(
-                          videoNum,
-                          style: TextStyle(
-                            color: scheme.tertiary,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
+                    if (count.isNotEmpty)
+                      Chip(
+                        label: Text(count),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    if (subCount.isNotEmpty)
+                      Chip(
+                        label: Text(subCount),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    Chip(
+                      label: Text(videoNum),
+                      visualDensity: VisualDensity.compact,
                     ),
-                    Text(desc, style: const TextStyle(fontSize: 14)),
                   ],
                 ),
-              ),
-            ],
+                if (desc.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(desc, style: TextStyle(color: scheme.onSurfaceVariant)),
+                ],
+              ],
+            ),
           ),
         ),
         body: TabBarView(

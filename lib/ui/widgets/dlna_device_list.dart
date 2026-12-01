@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:dlna_dart/dlna.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,13 +13,14 @@ Future<void> showDlnaDeviceSheet(BuildContext context, {String? videoId}) {
     context: context,
     showDragHandle: true,
     builder: (context) {
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: SizedBox(
-            height: MediaQuery.sizeOf(context).height * 0.42,
-            child: DlnaDeviceList(videoId: videoId),
-          ),
+      final bottom = MediaQuery.paddingOf(context).bottom;
+      return Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 8 + bottom),
+        child: SizedBox(
+          height: math
+              .min(360, MediaQuery.sizeOf(context).height * 0.45)
+              .toDouble(),
+          child: DlnaDeviceList(videoId: videoId),
         ),
       );
     },
@@ -107,68 +109,38 @@ class _DlnaDeviceListState extends State<DlnaDeviceList> {
     final icon = support ? Icons.wifi : Icons.router;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: InkWell(
-        onTap: () {
-          if (!support) {
-            toast('该设备不支持投屏');
-            return;
-          }
-          showDialog(
-            context: context,
-            useRootNavigator: true,
-            builder: (_) => SimpleDialog(
-              children: [DlnaDialog(device, videoId: widget.videoId)],
-            ),
-          );
-        },
-        child: Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          leading: CircleAvatar(
+            backgroundColor: support
+                ? scheme.primaryContainer
+                : scheme.surfaceContainerHighest,
+            child: Icon(icon, color: scheme.onPrimaryContainer),
           ),
-          child: Row(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 16, left: 16, bottom: 30),
-                child: CircleAvatar(child: Icon(icon)),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(left: 16),
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        top: 8,
-                        left: 16,
-                        right: 16,
-                      ),
-                      child: Text(
-                        subtitle,
-                        softWrap: false,
-                        maxLines: 2,
-                        overflow: TextOverflow.fade,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
+          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(
+            subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          onTap: () {
+            if (!support) {
+              toast('该设备不支持投屏');
+              return;
+            }
+            showDialog(
+              context: context,
+              useRootNavigator: true,
+              builder: (_) => Dialog(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                  child: DlnaDialog(device, videoId: widget.videoId),
                 ),
               ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

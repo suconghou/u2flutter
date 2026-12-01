@@ -40,8 +40,8 @@ class HomeDrawer extends StatelessWidget {
                 child: Column(
                   children: [
                     ClipOval(
-                      child: Image.network(
-                        'https://assets.suconghou.cn/u2web/static/dist/favicon.ico',
+                      child: Image.asset(
+                        'images/logo.png',
                         width: 64,
                         height: 64,
                         fit: BoxFit.cover,

@@ -111,73 +111,41 @@ class _ChannelCard extends StatelessWidget {
       child: Card(
         elevation: 1,
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 18),
-                ),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleMedium,
               ),
-              Row(
+              const SizedBox(height: 8),
+              Text(
+                '创建于$pubTime',
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Text(
-                    '创建于$pubTime',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: scheme.onSurfaceVariant,
-                      height: 1,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    count,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: scheme.error,
-                      height: 1.5,
-                    ),
-                  ),
+                  if (count.isNotEmpty) Chip(label: Text(count)),
+                  if (subCount.isNotEmpty) Chip(label: Text(subCount)),
+                  Chip(label: Text(videoNum)),
                 ],
               ),
-              Row(
-                children: [
-                  Text(
-                    subCount,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: scheme.primary,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    videoNum,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: scheme.tertiary,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Text(
-                  desc,
-                  maxLines: 5,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
+              if (desc.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    desc,
+                    maxLines: 5,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                 ),
-              ),
             ],
           ),
         ),

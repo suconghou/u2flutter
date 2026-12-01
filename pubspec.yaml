@@ -29,3 +29,5 @@ flutter:
   assets:
     - images/loading.gif
     - images/error.jpg
+    - images/default.png
+    - images/logo.png

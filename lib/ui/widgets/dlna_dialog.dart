@@ -20,7 +20,6 @@ class DlnaDialog extends StatefulWidget {
 
 class _DlnaDialogState extends State<DlnaDialog> {
   PositionParser? position;
-  final videoUrl = TextEditingController();
   StreamSubscription<PositionParser>? positionSubscription;
 
   @override
@@ -37,7 +36,6 @@ class _DlnaDialogState extends State<DlnaDialog> {
   void dispose() {
     widget.dev.positionPoller.stop();
     positionSubscription?.cancel();
-    videoUrl.dispose();
     DlnaSession.instance.release();
     super.dispose();
   }
@@ -63,187 +61,196 @@ class _DlnaDialogState extends State<DlnaDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: (MediaQuery.sizeOf(context).height * 0.72).clamp(280.0, 430.0),
-      width: MediaQuery.sizeOf(context).width * 0.86,
-      child: ListView(
-        children: [
-          Text(
-            widget.dev.info.friendlyName,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          widget.dev.info.friendlyName,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleMedium,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          widget.dev.info.URLBase,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
-          Padding(
-            padding: const EdgeInsets.all(10),
-            child: Text(
-              widget.dev.info.URLBase,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          SizedBox(height: 160, child: _currUri()),
-          _actions(),
-        ],
-      ),
+        ),
+        const SizedBox(height: 12),
+        _currUri(),
+        const SizedBox(height: 12),
+        _actions(),
+      ],
     );
   }
 
   Widget _currUri() {
+    final theme = Theme.of(context);
     if (position == null || position!.TrackURI.isEmpty) {
-      return const Center(child: Text('暂无视频信息'));
+      return Text(
+        '暂无正在播放的内容',
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      );
     }
     final currUrl = position!.TrackURI;
-    final shown = currUrl.length > 100
-        ? '${currUrl.substring(0, 100)}...'
+    final shown = currUrl.length > 80
+        ? '${currUrl.substring(0, 80)}...'
         : currUrl;
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.all(10),
-      child: Card(
-        elevation: 1,
-        color: scheme.surfaceContainerHighest,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            children: [
-              Align(
-                alignment: Alignment.topLeft,
-                child: Text('当前播放:', style: TextStyle(color: scheme.primary)),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: InkWell(
-                    onTap: () {
-                      Clipboard.setData(
-                        ClipboardData(text: position!.TrackURI),
-                      );
-                      toast('已复制');
-                    },
-                    child: Text(
-                      shown,
-                      style: TextStyle(fontSize: 12, color: scheme.tertiary),
-                    ),
-                  ),
-                ),
-              ),
-              if (position!.AbsTime.isNotEmpty)
-                Align(
-                  alignment: Alignment.topLeft,
-                  child: Text(
-                    '${position!.AbsTime} / ${position!.TrackDuration}',
-                  ),
-                ),
-            ],
-          ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('当前播放', style: TextStyle(color: theme.colorScheme.primary)),
+        const SizedBox(height: 4),
+        InkWell(
+          onTap: () {
+            Clipboard.setData(ClipboardData(text: position!.TrackURI));
+            toast('已复制');
+          },
+          child: Text(shown, maxLines: 2, overflow: TextOverflow.ellipsis),
         ),
+        if (position!.AbsTime.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text('${position!.AbsTime} / ${position!.TrackDuration}'),
+        ],
+      ],
+    );
+  }
+
+  Widget _btn(String label, VoidCallback onPressed) {
+    return FilledButton.tonal(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+      child: Text(label),
+    );
+  }
+
+  Widget _buttonRow(List<Widget> children) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: children,
       ),
     );
   }
 
-  Widget _btn(String label, VoidCallback onPressed, {double width = 80}) {
-    return SizedBox(
-      width: width,
-      height: 30,
-      child: ElevatedButton(
-        onPressed: onPressed,
-        child: Text(label, style: const TextStyle(fontSize: 12)),
-      ),
+  void _openCastSheet() {
+    final videoId = widget.videoId;
+    final hasVideo = videoId != null && videoId.isNotEmpty;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              8 + MediaQuery.viewInsetsOf(ctx).bottom,
+            ),
+            child: hasVideo
+                ? DlnaStreamItems(widget.dev, videoId)
+                : _UrlCastBody(dev: widget.dev),
+          ),
+        );
+      },
     );
   }
 
   Widget _actions() {
-    final content = widget.videoId != null && widget.videoId!.isNotEmpty
-        ? DlnaStreamItems(widget.dev, widget.videoId!)
-        : Column(
-            children: [
-              TextField(
-                controller: videoUrl,
-                decoration: const InputDecoration(
-                  icon: Icon(Icons.link),
-                  labelText: 'http地址',
-                ),
-              ),
-              OverflowBar(
-                alignment: MainAxisAlignment.center,
-                children: [
-                  ElevatedButton(
-                    onPressed: () async {
-                      final v = videoUrl.text.trim();
-                      if (v.isEmpty) {
-                        toast('请输入http地址');
-                        return;
-                      }
-                      try {
-                        await widget.dev.setUrl(v);
-                        await widget.dev.play();
-                        if (!mounted) return;
-                        Navigator.pop(context);
-                      } catch (e) {
-                        toast('$e');
-                      }
-                    },
-                    child: const Text('确认'),
-                  ),
-                ],
-              ),
-            ],
-          );
-
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        OverflowBar(
-          alignment: MainAxisAlignment.center,
-          children: [
-            ElevatedButton(
-              onPressed: () => showModalBottomSheet(
-                isScrollControlled: true,
-                context: context,
-                builder: (ctx) => SingleChildScrollView(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      10,
-                      10,
-                      10,
-                      MediaQuery.viewInsetsOf(ctx).bottom,
-                    ),
-                    child: content,
-                  ),
-                ),
-              ),
-              child: const Text('投屏'),
-            ),
-          ],
+        FilledButton(onPressed: _openCastSheet, child: const Text('投屏')),
+        _buttonRow([
+          _btn('播放', () => _call(widget.dev.play)),
+          _btn('暂停', () => _call(widget.dev.pause)),
+          _btn('停止', () => _call(widget.dev.stop)),
+        ]),
+        _buttonRow([
+          _btn('快进10秒', () => _seek(10)),
+          _btn('快退10秒', () => _seek(-10)),
+        ]),
+        _buttonRow([
+          _btn('快进30秒', () => _seek(30)),
+          _btn('快退30秒', () => _seek(-30)),
+        ]),
+      ],
+    );
+  }
+}
+
+class _UrlCastBody extends StatefulWidget {
+  const _UrlCastBody({required this.dev});
+  final DLNADevice dev;
+
+  @override
+  State<_UrlCastBody> createState() => _UrlCastBodyState();
+}
+
+class _UrlCastBodyState extends State<_UrlCastBody> {
+  final _url = TextEditingController();
+
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final value = _url.text.trim();
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        uri.host.isEmpty ||
+        (uri.scheme != 'http' && uri.scheme != 'https')) {
+      toast('请输入 http 或 https 地址');
+      return;
+    }
+    try {
+      await widget.dev.setUrl(value);
+      await widget.dev.play();
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      toast('$e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('投屏地址', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _url,
+          keyboardType: TextInputType.url,
+          textInputAction: TextInputAction.go,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: const InputDecoration(
+            hintText: 'http 或 https',
+            prefixIcon: Icon(Icons.link),
+            border: OutlineInputBorder(),
+          ),
+          onSubmitted: (_) => _submit(),
         ),
-        const SizedBox(height: 10),
-        OverflowBar(
-          alignment: MainAxisAlignment.center,
-          children: [
-            _btn('播放', () => _call(widget.dev.play)),
-            _btn('暂停', () => _call(widget.dev.pause)),
-            _btn('停止', () => _call(widget.dev.stop)),
-          ],
-        ),
-        const SizedBox(height: 10),
-        OverflowBar(
-          alignment: MainAxisAlignment.center,
-          children: [
-            _btn('快进10秒', () => _seek(10), width: 100),
-            _btn('快退10秒', () => _seek(-10), width: 100),
-          ],
-        ),
-        const SizedBox(height: 10),
-        OverflowBar(
-          alignment: MainAxisAlignment.center,
-          children: [
-            _btn('快进30秒', () => _seek(30), width: 100),
-            _btn('快退30秒', () => _seek(-30), width: 100),
-          ],
-        ),
+        const SizedBox(height: 12),
+        FilledButton(onPressed: _submit, child: const Text('开始投屏')),
       ],
     );
   }

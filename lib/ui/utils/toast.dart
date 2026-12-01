@@ -7,6 +7,7 @@ OverlayEntry? _entry;
 int _seq = 0;
 
 void toast(String msg) {
+  debugPrint('toast: $msg');
   final overlay = toastOverlayKey.currentState;
   if (overlay == null) return;
 

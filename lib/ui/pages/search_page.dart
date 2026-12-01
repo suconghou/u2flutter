@@ -53,13 +53,7 @@ class SearchPageDelegate extends SearchDelegate<Map> {
   Widget buildResults(BuildContext context) {
     if (query.isEmpty) return const SizedBox.shrink();
     _remember(query);
-    return ColoredBox(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: ResultPage(query, key: ValueKey(query)),
-      ),
-    );
+    return ResultPage(query, key: ValueKey(query));
   }
 
   @override

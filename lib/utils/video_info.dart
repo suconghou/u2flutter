@@ -1,4 +1,5 @@
-const _defaultImg = 'https://assets.suconghou.cn/defaultImg.png';
+const defaultCoverAsset = 'images/default.png';
+const defaultCoverBase = 'http://43.172.68.245/stream/video/';
 
 int? _toInt(dynamic v) {
   if (v is int) return v;
@@ -13,12 +14,14 @@ Map<dynamic, dynamic>? _map(dynamic v) => v is Map ? v : null;
 
 String videoCover(Object item) {
   final id = getVideoId(item);
-  return id.isEmpty ? _defaultImg : 'https://u2worker.deno.dev/video/$id.jpg';
+  return id.isEmpty ? defaultCoverAsset : '$defaultCoverBase$id.jpg';
 }
 
 String videoCover2(Object item) {
   final id = getVideoId(item);
-  return id.isEmpty ? _defaultImg : 'https://r.suconghou.cn/video/$id.jpg';
+  return id.isEmpty
+      ? defaultCoverAsset
+      : 'https://r.suconghou.cn/video/$id.jpg';
 }
 
 String getVideoTitle(dynamic item) => _str(_map(item['snippet'])?['title']);

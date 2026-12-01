@@ -1,5 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../utils/toast.dart';
 import '../widgets/video_stream_player.dart';
@@ -109,117 +111,136 @@ class _PlayerPageState extends State<PlayerPage> {
         : VideoStreamPlayer(_url, '', key: ValueKey(_url));
 
     if (MediaQuery.orientationOf(context) == Orientation.landscape) {
-      return Scaffold(body: SizedBox.expand(child: player));
+      return Scaffold(
+        resizeToAvoidBottomInset: false,
+        body: SizedBox.expand(child: player),
+      );
     }
 
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(title: const Text('播放地址')),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AspectRatio(aspectRatio: _ratio.value, child: player),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: SegmentedButton<_FrameRatio>(
-              showSelectedIcon: false,
-              segments: [
-                for (final item in _FrameRatio.values)
-                  ButtonSegment(value: item, label: Text(item.label)),
-              ],
-              selected: {_ratio},
-              onSelectionChanged: (value) =>
-                  setState(() => _ratio = value.first),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: TextField(
-              controller: _urlController,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.go,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: InputDecoration(
-                hintText: '输入 http 或 https 播放地址',
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  tooltip: '粘贴',
-                  onPressed: _paste,
-                  icon: const Icon(Icons.content_paste_outlined),
-                ),
-              ),
-              onSubmitted: _play,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: FilledButton.icon(
-              onPressed: () => _play(_urlController.text),
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('播放'),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
-            child: Row(
-              children: [
-                Text('最近播放', style: theme.textTheme.titleSmall),
-                const Spacer(),
-                TextButton(
-                  onPressed: _urls.isEmpty
-                      ? null
-                      : () => setState(() {
-                          _urls.clear();
-                          _url = '';
-                        }),
-                  child: const Text('清空'),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: _urls.isEmpty
-                ? Center(
-                    child: Text(
-                      '播放过的地址会留在这里',
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final ideal = constraints.maxWidth / _ratio.value;
+          final playerHeight = math
+              .min(ideal, math.max(0, constraints.maxHeight - 220))
+              .toDouble();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: playerHeight, child: player),
+              Expanded(
+                child: ListView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.paddingOf(context).bottom,
+                  ),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: SegmentedButton<_FrameRatio>(
+                        showSelectedIcon: false,
+                        segments: [
+                          for (final item in _FrameRatio.values)
+                            ButtonSegment(value: item, label: Text(item.label)),
+                        ],
+                        selected: {_ratio},
+                        onSelectionChanged: (value) =>
+                            setState(() => _ratio = value.first),
                       ),
                     ),
-                  )
-                : ListView.separated(
-                    itemCount: _urls.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final item = _urls[index];
-                      return ListTile(
-                        selected: item == _url,
-                        title: Text(
-                          item,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: TextField(
+                        controller: _urlController,
+                        keyboardType: TextInputType.url,
+                        textInputAction: TextInputAction.go,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        scrollPadding: const EdgeInsets.all(80),
+                        decoration: InputDecoration(
+                          hintText: '输入 http 或 https 播放地址',
+                          border: const OutlineInputBorder(),
+                          suffixIcon: IconButton(
+                            tooltip: '粘贴',
+                            onPressed: _paste,
+                            icon: const Icon(Icons.content_paste_outlined),
+                          ),
                         ),
-                        onTap: () => _play(item),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: '复制',
-                              onPressed: () => _copy(item),
-                              icon: const Icon(Icons.copy_outlined, size: 20),
-                            ),
-                            IconButton(
-                              tooltip: '删除',
-                              onPressed: () => _remove(item),
-                              icon: const Icon(Icons.close, size: 20),
-                            ),
-                          ],
+                        onSubmitted: _play,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: FilledButton.icon(
+                        onPressed: () => _play(_urlController.text),
+                        icon: const Icon(Icons.play_arrow),
+                        label: const Text('播放'),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+                      child: Row(
+                        children: [
+                          Text('最近播放', style: theme.textTheme.titleSmall),
+                          const Spacer(),
+                          TextButton(
+                            onPressed: _urls.isEmpty
+                                ? null
+                                : () => setState(() {
+                                    _urls.clear();
+                                    _url = '';
+                                  }),
+                            child: const Text('清空'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_urls.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 32),
+                        child: Text(
+                          '播放过的地址会留在这里',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      );
-                    },
-                  ),
-          ),
-        ],
+                      )
+                    else
+                      for (final item in _urls)
+                        ListTile(
+                          selected: item == _url,
+                          title: Text(
+                            item,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => _play(item),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: '复制',
+                                onPressed: () => _copy(item),
+                                icon: const Icon(Icons.copy_outlined, size: 20),
+                              ),
+                              IconButton(
+                                tooltip: '删除',
+                                onPressed: () => _remove(item),
+                                icon: const Icon(Icons.close, size: 20),
+                              ),
+                            ],
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

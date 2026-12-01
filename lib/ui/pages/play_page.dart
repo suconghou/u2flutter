@@ -65,6 +65,7 @@ class _PlayPageState extends State<PlayPage> {
     final player = AsyncBody<String>(
       key: _playerKey,
       future: _mpd!,
+      showError: true,
       onRetry: () => setState(() {
         _mpd = LocalStreamProxy.instance.mpdUrl(videoId);
       }),
@@ -97,77 +98,53 @@ class _PlayPageState extends State<PlayPage> {
     return Scaffold(
       appBar: AppBar(title: Text(title), actions: [RightMenu(videoId, cid)]),
       body: ListView(
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 15, 0, 10),
-            child: Text(title, style: const TextStyle(fontSize: 18)),
-          ),
-          const SizedBox(height: 10),
           AspectRatio(aspectRatio: 16 / 9, child: player),
-          ColoredBox(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 15, 0, 0),
-              child: Column(
-                children: [
-                  Align(alignment: Alignment.topLeft, child: channelLink),
-                  Row(
-                    children: [
-                      Flexible(child: Text('发布于$pubTime')),
-                      const SizedBox(width: 8),
-                      Text(
-                        dur,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          count,
-                          style: const TextStyle(fontSize: 14),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
           ),
-          ColoredBox(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Column(
-                children: [
-                  Align(
-                    alignment: Alignment.topLeft,
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 10),
-                      child: Text(
-                        desc,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                channelLink,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('发布于$pubTime'),
+                    Text(
+                      dur,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  const Align(
-                    alignment: Alignment.topLeft,
-                    child: Padding(
-                      padding: EdgeInsets.only(left: 10),
-                      child: Text('相关视频', style: TextStyle(fontSize: 18)),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  VideoListBuilder(fn),
-                  const SizedBox(height: 30),
-                ],
-              ),
+                    Text(count),
+                  ],
+                ),
+              ],
             ),
           ),
+          if (desc.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Text(
+                desc,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+            child: Text('相关视频', style: Theme.of(context).textTheme.titleMedium),
+          ),
+          VideoListBuilder(fn),
+          const SizedBox(height: 24),
         ],
       ),
     );

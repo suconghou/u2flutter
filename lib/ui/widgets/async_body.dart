@@ -8,11 +8,13 @@ class AsyncBody<T> extends StatefulWidget {
     required this.future,
     required this.builder,
     this.onRetry,
+    this.showError = false,
   });
 
   final Future<T> future;
   final Widget Function(T data) builder;
   final VoidCallback? onRetry;
+  final bool showError;
 
   @override
   State<AsyncBody<T>> createState() => _AsyncBodyState<T>();
@@ -34,9 +36,25 @@ class _AsyncBodyState<T> extends State<AsyncBody<T>> {
         }
         if (snapshot.hasError && _cache == null) {
           return Center(
-            child: TextButton(
-              onPressed: widget.onRetry ?? () => toast('${snapshot.error}'),
-              child: const Text('加载失败，点击重试'),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.showError)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                      '${snapshot.error}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                TextButton(
+                  onPressed: widget.onRetry ?? () => toast('${snapshot.error}'),
+                  child: Text(widget.showError ? '重试' : '加载失败，点击重试'),
+                ),
+              ],
             ),
           );
         }
@@ -60,5 +78,17 @@ class EmptyTip extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Center(child: Text(text));
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyLarge
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ),
+    );
+  }
 }

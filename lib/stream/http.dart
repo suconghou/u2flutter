@@ -117,7 +117,12 @@ class _CacheService {
       if (len != null) req.response.contentLength = len;
     }
     req.response.headers.contentType = ContentType.binary;
-    await req.response.addStream(await fetch(reqPath));
+    try {
+      await req.response.addStream(await fetch(reqPath));
+    } catch (_) {
+      req.response.deadline = Duration.zero;
+      rethrow;
+    }
     await req.response.close();
   }
 
@@ -300,7 +305,6 @@ class _CacheService {
 
   final _slots = _DownloadSlots(4);
   final _inflight = <String, Future<void>>{};
-  final _mirrorById = <String, String>{};
   final _mpdXml = <String, String>{};
   final _mpdTask = <String, Future<String>>{};
 
@@ -407,42 +411,28 @@ class _CacheService {
     for (final item in mirrorList) {
       try {
         final s = await getvinfo(buildInfoUrl(id, item));
-        _mirrorById[id] = item;
         cache.set(id, s);
         return s;
       } catch (e) {
         lastError = e;
       }
     }
-    throw lastError ?? Exception('videoinfo failed: $id');
-  }
-
-  Future<String> mirrorFor(String id) async {
-    final known = _mirrorById[id];
-    if (known != null) return known;
-    try {
-      await videoinfo(id);
-    } catch (_) {}
-    final after = _mirrorById[id];
-    if (after != null) return after;
-    Object? lastError;
-    for (final item in mirrors) {
-      try {
-        final body = await get(buildInfoUrl(id, item));
-        await body.drain<void>();
-        _mirrorById[id] = item;
-        return item;
-      } catch (e) {
-        lastError = e;
-      }
-    }
-    throw lastError ?? Exception('未找到可用的视频解析服务');
+    throw Exception('无法获取视频信息，请检查网络或稍后重试（$lastError）');
   }
 
   Future<Map<String, dynamic>> getvinfo(Uri uri) async {
     final res = await get(uri);
-    return jsonDecode(await res.transform(utf8.decoder).join())
-        as Map<String, dynamic>;
+    final body = await res.transform(utf8.decoder).join();
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(body);
+    } on FormatException {
+      throw Exception('视频解析服务返回了无效数据');
+    }
+    if (decoded is! Map<String, dynamic>) {
+      throw Exception('视频解析服务返回了无效数据');
+    }
+    return decoded;
   }
 
   Future<Segment> getSegment(
@@ -484,9 +474,13 @@ class LocalStreamProxy {
   }
 
   Future<String> remoteWebm(String videoId, {required String prefer}) async {
-    await _ensure();
-    final mirror = await _service!.mirrorFor(videoId);
-    final base = mirror.endsWith('/') ? mirror : '$mirror/';
+    final raw = streambase
+        .split(';')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .firstOrNull;
+    if (raw == null) throw Exception('未配置视频解析服务');
+    final base = raw.endsWith('/') ? raw : '$raw/';
     return '$base$videoId.webm?prefer=$prefer';
   }
 

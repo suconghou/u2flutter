@@ -38,6 +38,15 @@ Widget _cover(
   required double? width,
   required ImageErrorWidgetBuilder onError,
 }) {
+  if (!url.startsWith('http')) {
+    return Image.asset(
+      url,
+      fit: BoxFit.cover,
+      width: width,
+      cacheWidth: cache,
+      useLogicalCacheSize: true,
+    );
+  }
   return FadeInImage.assetNetwork(
     image: url,
     placeholder: _placeholder,

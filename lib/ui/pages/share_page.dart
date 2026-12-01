@@ -7,11 +7,12 @@ class SharePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       appBar: AppBar(title: const Text('投屏助手')),
-      body: const Padding(
-        padding: EdgeInsets.fromLTRB(10, 20, 10, 20),
-        child: DlnaDeviceList(),
+      body: Padding(
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 8 + bottom),
+        child: const DlnaDeviceList(),
       ),
     );
   }
