@@ -615,7 +615,7 @@ packages:
       path: "../u2flutter_player"
       relative: true
     source: path
-    version: "0.1.1"
+    version: "0.1.2"
   vector_math:
     dependency: transitive
     description:
