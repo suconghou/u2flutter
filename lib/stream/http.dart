@@ -385,7 +385,8 @@ class _CacheService {
       req.abort();
       rethrow;
     }
-    if (res.statusCode != HttpStatus.ok) {
+    if (res.statusCode != HttpStatus.ok &&
+        res.statusCode != HttpStatus.partialContent) {
       await res.drain<void>();
       throw Exception('request $uri error, status ${res.statusCode}');
     }
