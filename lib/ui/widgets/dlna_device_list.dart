@@ -36,7 +36,9 @@ class DlnaDeviceList extends StatefulWidget {
 }
 
 class _DlnaDeviceListState extends State<DlnaDeviceList> {
-  DeviceManager? m;
+  DlnaLease? _lease;
+  DeviceManager? _manager;
+  bool _failed = false;
   StreamSubscription<Map<String, DLNADevice>>? _sub;
   Map<String, DLNADevice> deviceList = {};
 
@@ -47,36 +49,49 @@ class _DlnaDeviceListState extends State<DlnaDeviceList> {
   }
 
   Future<void> _init() async {
+    final lease = _lease = DlnaSession.instance.retain();
     try {
-      m = await DlnaSession.instance.retain();
-      if (!mounted) {
-        DlnaSession.instance.release();
-        return;
-      }
-      _sub = m!.devices.stream.listen((dlist) {
+      final manager = await lease.ready;
+      if (!mounted) return;
+      _manager = manager;
+      _sub = manager.devices.stream.listen((dlist) {
         if (mounted) setState(() => deviceList = Map.of(dlist));
       });
       await _pullToRefresh();
     } catch (e) {
-      if (mounted) toast('$e');
+      lease.release();
+      if (!mounted) return;
+      setState(() => _failed = true);
+      toast('$e');
     }
   }
 
   @override
   void dispose() {
     _sub?.cancel();
-    DlnaSession.instance.release();
+    _lease?.release();
     super.dispose();
   }
 
   Future<void> _pullToRefresh() async {
-    final current = m?.deviceList;
+    final current = _manager?.deviceList;
     if (current == null) return;
     if (mounted) setState(() => deviceList = Map.of(current));
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_failed) {
+      return Center(
+        child: TextButton(
+          onPressed: () {
+            setState(() => _failed = false);
+            _init();
+          },
+          child: const Text('设备搜索失败，点击重试'),
+        ),
+      );
+    }
     return RefreshIndicator(
       onRefresh: _pullToRefresh,
       child: deviceList.isEmpty

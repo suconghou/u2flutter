@@ -1,39 +1,33 @@
 import 'package:dlna_dart/dlna.dart';
 
 class DlnaSession {
-  DlnaSession._();
-  static final instance = DlnaSession._();
+  DlnaSession([DLNAManager? searcher]) : _searcher = searcher ?? DLNAManager();
+  static final instance = DlnaSession();
 
-  final _searcher = DLNAManager();
-  DeviceManager? manager;
-  Future<DeviceManager>? _starting;
+  final DLNAManager _searcher;
+  Future<DeviceManager>? _active;
   int _refs = 0;
 
-  Future<DeviceManager> retain() async {
+  DlnaLease retain() {
+    final ready = _active ??= _searcher.start();
     _refs++;
-    try {
-      if (manager != null) return manager!;
-      _starting ??= _start();
-      return await _starting!;
-    } catch (_) {
-      _starting = null;
-      release();
-      rethrow;
-    }
+    return DlnaLease._(ready, () {
+      if (--_refs != 0) return;
+      _active = null;
+      _searcher.stop();
+    });
   }
+}
 
-  Future<DeviceManager> _start() async {
-    final started = await _searcher.start();
-    manager = started;
-    return started;
-  }
+/// A widget can be disposed before discovery has finished starting.
+class DlnaLease {
+  DlnaLease._(this.ready, this._release);
+
+  final Future<DeviceManager> ready;
+  void Function()? _release;
 
   void release() {
-    if (_refs == 0) return;
-    _refs--;
-    if (_refs > 0) return;
-    _searcher.stop();
-    manager = null;
-    _starting = null;
+    _release?.call();
+    _release = null;
   }
 }

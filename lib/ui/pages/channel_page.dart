@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/index.dart';
+import '../../model/video.dart';
 import '../widgets/async_body.dart';
 import 'channel_tab_page.dart';
 
@@ -13,7 +14,7 @@ class ChannelPage extends StatefulWidget {
 
 class _ChannelPageState extends State<ChannelPage> {
   String? _cid;
-  late Future _future;
+  late Future<PageData> _future;
 
   @override
   void didChangeDependencies() {
@@ -27,13 +28,13 @@ class _ChannelPageState extends State<ChannelPage> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder(
+    return FutureBuilder<PageData>(
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.done &&
             !snapshot.hasError) {
-          final items = snapshot.data?['items'];
-          if (items is List && items.isNotEmpty) {
+          final items = snapshot.data!.items;
+          if (items.isNotEmpty) {
             return ChannelTabPage(items[0]);
           }
           return Scaffold(
@@ -46,8 +47,9 @@ class _ChannelPageState extends State<ChannelPage> {
           body: snapshot.hasError
               ? Center(
                   child: TextButton(
-                    onPressed: () =>
-                        setState(() => _future = api.channels(_cid ?? '')),
+                    onPressed: () => setState(() {
+                      _future = api.channels(_cid ?? '');
+                    }),
                     child: const Text('加载失败，点击重试'),
                   ),
                 )

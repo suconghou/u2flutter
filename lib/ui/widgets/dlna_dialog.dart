@@ -19,13 +19,15 @@ class DlnaDialog extends StatefulWidget {
 }
 
 class _DlnaDialogState extends State<DlnaDialog> {
+  late final DlnaLease _lease;
   PositionParser? position;
   StreamSubscription<PositionParser>? positionSubscription;
 
   @override
   void initState() {
     super.initState();
-    DlnaSession.instance.retain();
+    _lease = DlnaSession.instance.retain();
+    unawaited(_call(() => _lease.ready));
     widget.dev.positionPoller.start();
     positionSubscription = widget.dev.currPosition.stream.listen((v) {
       if (mounted) setState(() => position = v);
@@ -36,7 +38,7 @@ class _DlnaDialogState extends State<DlnaDialog> {
   void dispose() {
     widget.dev.positionPoller.stop();
     positionSubscription?.cancel();
-    DlnaSession.instance.release();
+    _lease.release();
     super.dispose();
   }
 

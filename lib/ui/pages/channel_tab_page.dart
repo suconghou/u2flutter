@@ -1,17 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../model/video.dart';
 import '../../utils/video_info.dart';
 import '../widgets/channel_tab_view.dart';
 
 class ChannelTabPage extends StatelessWidget {
   const ChannelTabPage(this.item, {super.key});
 
-  final dynamic item;
+  final VideoItem item;
   static const _tabs = ['上传的', '收藏的', '播放列表'];
 
   @override
   Widget build(BuildContext context) {
-    final channelId = item['id'] as String? ?? '';
+    final channelId = '${item['id'] ?? ''}';
     final title = getVideoTitle(item);
     final pubTime = pubAt(item);
     final desc = getVideoDesc(item);

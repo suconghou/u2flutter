@@ -33,48 +33,20 @@ class _SettingsPageState extends State<SettingsPage> {
     super.dispose();
   }
 
-  String? _invalidUrl(String value, {required bool many}) {
-    if (value.isEmpty) return null;
-    final parts = many
-        ? value
-              .split(';')
-              .map((item) => item.trim())
-              .where((item) => item.isNotEmpty)
-        : [value];
-    for (final part in parts) {
-      final uri = Uri.tryParse(part);
-      final scheme = uri?.scheme;
-      if (uri == null ||
-          uri.host.isEmpty ||
-          (scheme != 'http' && scheme != 'https')) {
-        return '请输入 http 或 https 地址';
-      }
-    }
-    return null;
-  }
-
   Future<void> _save() async {
     if (_saving) return;
     final apiText = _baseUrl.text.trim();
     final videoText = _videoUrl.text.trim();
-    final error =
-        _invalidUrl(apiText, many: false) ?? _invalidUrl(videoText, many: true);
-    if (error != null) {
-      toast(error);
+    try {
+      ServiceConfig.parse(apiText, videoText);
+    } on FormatException catch (error) {
+      toast(error.message);
       return;
     }
     setState(() => _saving = true);
     try {
-      if (apiText.isEmpty) {
-        await Store.remove(PrefKeys.baseUrl);
-      } else {
-        await Store.setString(PrefKeys.baseUrl, apiText);
-      }
-      if (videoText.isEmpty) {
-        await Store.remove(PrefKeys.videoUrl);
-      } else {
-        await Store.setString(PrefKeys.videoUrl, videoText);
-      }
+      await Store.saveSetting(PrefKeys.baseUrl, apiText);
+      await Store.saveSetting(PrefKeys.videoUrl, videoText);
       await api.reloadConfig();
       await LocalStreamProxy.instance.reset();
       if (mounted) toast('保存成功');
@@ -106,7 +78,9 @@ class _SettingsPageState extends State<SettingsPage> {
           if (snapshot.hasError) {
             return Center(
               child: TextButton(
-                onPressed: () => setState(() => _init = _load()),
+                onPressed: () => setState(() {
+                  _init = _load();
+                }),
                 child: const Text('加载失败，点击重试'),
               ),
             );
@@ -125,6 +99,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               const SizedBox(height: 20),
               TextField(
+                enabled: !_saving,
                 controller: _baseUrl,
                 keyboardType: TextInputType.url,
                 autocorrect: false,
@@ -140,6 +115,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               const SizedBox(height: 16),
               TextField(
+                enabled: !_saving,
                 controller: _videoUrl,
                 keyboardType: TextInputType.url,
                 autocorrect: false,
@@ -169,7 +145,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 label: Text(_saving ? '正在保存' : '保存'),
               ),
               const SizedBox(height: 4),
-              TextButton(onPressed: _restore, child: const Text('恢复内置地址')),
+              TextButton(
+                onPressed: _saving ? null : _restore,
+                child: const Text('恢复内置地址'),
+              ),
             ],
           );
         },

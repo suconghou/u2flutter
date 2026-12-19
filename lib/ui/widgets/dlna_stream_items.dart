@@ -38,14 +38,11 @@ class DlnaStreamItems extends StatelessWidget {
                   videoId,
                   prefer: preferFor(type),
                 );
-                debugPrint('DLNA cast url: $url');
                 await dev.setUrl(url);
                 await dev.play();
                 if (context.mounted) Navigator.pop(context);
-              } catch (e, st) {
-                debugPrint('DLNA cast failed: $e');
-                debugPrint('$st');
-                toast('$e');
+              } catch (e) {
+                if (context.mounted) toast('$e');
               }
             },
           ),

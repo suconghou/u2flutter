@@ -1,9 +1,10 @@
+import '../api/config.dart';
+
 const defaultCoverAsset = 'images/default.png';
-const defaultCoverBase = 'http://43.172.68.245/stream/video/';
 
 int? _toInt(dynamic v) {
   if (v is int) return v;
-  if (v is num) return v.toInt();
+  if (v is num) return v.isFinite ? v.toInt() : null;
   if (v is String) return int.tryParse(v);
   return null;
 }
@@ -12,9 +13,12 @@ String _str(dynamic v) => v is String ? v : '';
 
 Map<dynamic, dynamic>? _map(dynamic v) => v is Map ? v : null;
 
+Map<dynamic, dynamic>? _section(Object? item, String name) =>
+    item is Map ? _map(item[name]) : null;
+
 String videoCover(Object item) {
   final id = getVideoId(item);
-  return id.isEmpty ? defaultCoverAsset : '$defaultCoverBase$id.jpg';
+  return id.isEmpty ? defaultCoverAsset : '$defaultStreamBase$id.jpg';
 }
 
 String videoCover2(Object item) {
@@ -24,15 +28,15 @@ String videoCover2(Object item) {
       : 'https://r.suconghou.cn/video/$id.jpg';
 }
 
-String getVideoTitle(dynamic item) => _str(_map(item['snippet'])?['title']);
+String getVideoTitle(dynamic item) => _str(_section(item, 'snippet')?['title']);
 
 String getVideoDesc(dynamic item) =>
-    _str(_map(item['snippet'])?['description']);
+    _str(_section(item, 'snippet')?['description']);
 
 String getVideoId(dynamic item) {
   if (item is! Map) return '';
   if (item['kind'] == 'youtube#playlist') return _playlistVideoId(item);
-  final c = _map(item['contentDetails']);
+  final c = _section(item, 'contentDetails');
   if (c != null && c['videoId'] is String) return c['videoId'] as String;
   final v = item['id'];
   if (v is String) return v;
@@ -41,7 +45,7 @@ String getVideoId(dynamic item) {
 }
 
 String _playlistVideoId(dynamic item) {
-  final t = _map(_map(item['snippet'])?['thumbnails']);
+  final t = _map(_section(item, 'snippet')?['thumbnails']);
   if (t == null) return '';
   final w =
       _map(t['default']) ??
@@ -52,10 +56,11 @@ String _playlistVideoId(dynamic item) {
   return RegExp(r'/([\w\-]{6,12})/').firstMatch(u)?.group(1) ?? '';
 }
 
-String getChannelId(dynamic item) => _str(_map(item['snippet'])?['channelId']);
+String getChannelId(dynamic item) =>
+    _str(_section(item, 'snippet')?['channelId']);
 
 String getChannelTitle(dynamic item) =>
-    _str(_map(item['snippet'])?['channelTitle']);
+    _str(_section(item, 'snippet')?['channelTitle']);
 
 String _fmtCount(int n, String unit) {
   if (n < 1) return '';
@@ -65,16 +70,17 @@ String _fmtCount(int n, String unit) {
 }
 
 String viewCount(dynamic item) {
-  final n = _toInt(_map(item['statistics'])?['viewCount']);
+  final n = _toInt(_section(item, 'statistics')?['viewCount']);
   if (n == null) return '';
   return _fmtCount(n, '观看');
 }
 
 String pubAt(dynamic item) {
-  final raw = _map(item['snippet'])?['publishedAt'];
+  final raw = _section(item, 'snippet')?['publishedAt'];
   if (raw is! String || raw.isEmpty) return '';
-  final n = DateTime.tryParse(raw)?.millisecondsSinceEpoch ?? 0;
-  final d = (DateTime.now().millisecondsSinceEpoch - n) / 1e3;
+  final published = DateTime.tryParse(raw);
+  if (published == null) return '';
+  final d = DateTime.now().difference(published).inSeconds;
   const units = [
     (31536000, '年'),
     (2592000, '个月'),
@@ -85,51 +91,53 @@ String pubAt(dynamic item) {
     (1, '秒'),
   ];
   for (final (t, e) in units) {
-    final c = (d / t).floor();
+    final c = d ~/ t;
     if (c > 0) return '$c$e前';
   }
   return '刚刚';
 }
 
+final _durationPattern = RegExp(
+  r'^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)(?:\.\d+)?S)?)?$',
+);
+
 String duration(dynamic item) {
-  final t = _map(item['contentDetails'])?['duration']?.toString();
-  if (t == null) return '';
-  if (t == 'P0D') return '直播';
-  final g1 = RegExp(r'PT(\d+)S$').firstMatch(t);
-  if (g1 != null) {
-    final g = g1.group(1)!;
-    return g.length == 1 ? '00:0$g' : '00:$g';
+  final raw = _section(item, 'contentDetails')?['duration'];
+  if (raw is! String) return '';
+  if (raw == 'P0D') return '直播';
+  final match = _durationPattern.firstMatch(raw);
+  if (match == null || match.groups([1, 2, 3, 4]).every((v) => v == null)) {
+    return '';
   }
-  final g2 = RegExp(r'PT(\d+)M$').firstMatch(t);
-  if (g2 != null) {
-    final g = g2.group(1)!;
-    return g.length == 1 ? '0$g:00' : '$g:00';
-  }
-  final g3 = RegExp(r'PT(\d+)H(\d+)M$').firstMatch(t);
-  if (g3 != null) {
-    final h = g3.group(1)!;
-    final m = g3.group(2)!;
-    return '${h.padLeft(2, '0')}:${m.padLeft(2, '0')}:00';
-  }
-  return RegExp(r'\d+')
-      .allMatches(t)
-      .map((e) => e.group(0)!.padLeft(2, '0'))
-      .join(':');
+  int part(int index) => int.tryParse(match.group(index) ?? '') ?? 0;
+  final time = Duration(
+    days: part(1),
+    hours: part(2),
+    minutes: part(3),
+    seconds: part(4),
+  );
+  return [
+    if (time.inHours > 0) time.inHours,
+    time.inMinutes % 60,
+    time.inSeconds % 60,
+  ].map((v) => v.toString().padLeft(2, '0')).join(':');
 }
 
 String getSubscriberCount(dynamic item) {
-  final n = _toInt(_map(item['statistics'])?['subscriberCount']);
+  final n = _toInt(_section(item, 'statistics')?['subscriberCount']);
   if (n == null) return '';
   return _fmtCount(n, '订阅者');
 }
 
 String getVideoCount(dynamic item) {
-  final n = _toInt(_map(item['statistics'])?['videoCount']) ?? 0;
+  final n = _toInt(_section(item, 'statistics')?['videoCount']) ?? 0;
   return '$n个视频';
 }
 
-String getChannelUploadId(dynamic item) =>
-    _str(_map(_map(item['contentDetails'])?['relatedPlaylists'])?['uploads']);
+String getChannelUploadId(dynamic item) => _str(
+  _map(_section(item, 'contentDetails')?['relatedPlaylists'])?['uploads'],
+);
 
-String getChannelFavoriteId(dynamic item) =>
-    _str(_map(_map(item['contentDetails'])?['relatedPlaylists'])?['favorites']);
+String getChannelFavoriteId(dynamic item) => _str(
+  _map(_section(item, 'contentDetails')?['relatedPlaylists'])?['favorites'],
+);

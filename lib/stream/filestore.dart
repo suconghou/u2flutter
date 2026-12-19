@@ -1,17 +1,20 @@
-import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
 
 final _fileNameReg = RegExp(r'(\d+)-(\d+)\.ts$');
 
 class FileCache {
-  FileCache(this.uri, Directory root) : file = File('${root.path}/cache$uri');
+  FileCache(this.uri, Directory root) : file = File('${root.path}$uri');
 
   final String uri;
   final File file;
 
-  int? get expectedLength {
+  late final int? expectedLength = _length();
+
+  int? _length() {
     final m = _fileNameReg.firstMatch(uri);
     if (m == null) return null;
     final start = int.tryParse(m.group(1)!);
@@ -22,8 +25,9 @@ class FileCache {
 
   Future<bool> get ok async {
     final expect = expectedLength;
-    if (expect == null || !await file.exists()) return false;
-    return await file.length() == expect;
+    if (expect == null) return false;
+    final stat = await file.stat();
+    return stat.type == FileSystemEntityType.file && stat.size == expect;
   }
 
   Stream<List<int>> openRead() => file.openRead();
@@ -33,7 +37,9 @@ class FileCache {
     Future<void> Function(List<int> chunk) forward,
   ) async {
     await file.parent.create(recursive: true);
-    final tmp = File('${file.path}.tmp');
+    final tmp = File(
+      '${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
+    );
     RandomAccessFile? raf;
     var count = 0;
     try {
@@ -53,9 +59,7 @@ class FileCache {
       if (expect != null && count != expect) {
         throw Exception('分片长度不符 $count/$expect');
       }
-      if (await file.exists()) await file.delete();
       await tmp.rename(file.path);
-      unawaited(FileCacheManager.evictIfNeeded());
     } catch (_) {
       try {
         await raf?.close();
@@ -70,33 +74,35 @@ class FileCache {
 
 class FileCacheManager {
   static const maxBytes = 256 * 1024 * 1024;
-  static late Directory appDocDir;
-  static Future<void>? _opening;
-  static var _evicting = false;
-  static DateTime? _lastEvict;
+  FileCacheManager._(this._root, this._source);
+  final Directory _root;
+  final Directory _source;
+  var _evicting = false;
+  DateTime? _lastEvict;
 
-  static Future<void> init() => _opening ??= _open();
+  static Future<FileCacheManager> open(
+    List<Uri> mirrors, {
+    Directory? directory,
+  }) async {
+    final appCache = directory ?? await _cacheDirectory();
+    final root = Directory('${appCache.path}/cache');
+    // Identical ranges from different services need not contain the same bytes.
+    // Keep service URLs and any query parameters out of filenames.
+    final source = sha256.convert(utf8.encode(mirrors.join('\n')));
+    return FileCacheManager._(root, Directory('${root.path}/$source'));
+  }
 
-  static Future<void> _open() async {
+  static Future<Directory> _cacheDirectory() async {
     try {
-      appDocDir = await getApplicationCacheDirectory();
+      return await getApplicationCacheDirectory();
     } catch (_) {
-      appDocDir = await getTemporaryDirectory();
+      return getTemporaryDirectory();
     }
-    unawaited(_dropLegacy());
   }
 
-  static Future<void> _dropLegacy() async {
-    try {
-      final docs = await getApplicationDocumentsDirectory();
-      final legacy = Directory('${docs.path}/cache');
-      if (await legacy.exists()) await legacy.delete(recursive: true);
-    } catch (_) {}
-  }
+  FileCache cache(String uri) => FileCache(uri, _source);
 
-  static FileCache cache(String uri) => FileCache(uri, appDocDir);
-
-  static Future<void> evictIfNeeded() async {
+  Future<void> evictIfNeeded() async {
     final now = DateTime.now();
     if (_evicting) return;
     if (_lastEvict != null &&
@@ -106,26 +112,23 @@ class FileCacheManager {
     _evicting = true;
     _lastEvict = now;
     try {
-      final dir = Directory('${appDocDir.path}/cache');
-      if (!await dir.exists()) return;
-      final files = <File>[];
-      await for (final entity in dir.list(recursive: true)) {
-        if (entity is! File) continue;
-        if (entity.path.endsWith('.tmp')) {
-          final age = now.difference(await entity.lastModified());
-          if (age > const Duration(minutes: 10)) {
-            await entity.delete();
-          }
-          continue;
-        }
-        files.add(entity);
-      }
       final stats = <({File file, int len, DateTime modified})>[];
       var total = 0;
-      for (final file in files) {
-        final len = await file.length();
-        total += len;
-        stats.add((file: file, len: len, modified: await file.lastModified()));
+      await for (final file in _root.list(
+        recursive: true,
+        followLinks: false,
+      )) {
+        if (file is! File) continue;
+        final stat = await file.stat();
+        if (stat.type != FileSystemEntityType.file) continue;
+        if (file.path.endsWith('.tmp')) {
+          if (now.difference(stat.modified) > const Duration(minutes: 10)) {
+            await file.delete();
+          }
+        } else if (file.path.endsWith('.ts')) {
+          total += stat.size;
+          stats.add((file: file, len: stat.size, modified: stat.modified));
+        }
       }
       if (total <= maxBytes) return;
       stats.sort((a, b) => a.modified.compareTo(b.modified));
@@ -134,7 +137,8 @@ class FileCacheManager {
         await item.file.delete();
         total -= item.len;
       }
-    } catch (_) {
+    } on FileSystemException {
+      // The OS may reclaim cache files while the directory is being scanned.
     } finally {
       _evicting = false;
     }

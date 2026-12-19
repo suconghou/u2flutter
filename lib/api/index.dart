@@ -1,71 +1,56 @@
-import 'dart:convert';
-import 'dart:io';
-
+import '../model/video.dart';
 import '../utils/cache.dart';
-import '../utils/store.dart';
+import 'config.dart';
+import 'http_client.dart';
 
-const defaultApiBase = 'https://r.suconghou.cn/video/api/v3/';
-const defaultStreamBase = 'http://43.172.68.245/stream/video/';
+export 'config.dart';
 
-late Uri _base;
-String streambase = defaultStreamBase;
-bool _ready = false;
+final api = _DataApi();
 
 class _DataApi {
-  _DataApi([int timeout = 15]) {
-    client.connectionTimeout = Duration(seconds: timeout);
-    client.userAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.0 Safari/605.1.15';
-  }
+  final _client = createHttpClient();
+  final _cache = AsyncCache<PageData>();
+  Future<ServiceConfig>? _config;
 
-  final client = HttpClient();
-  final cache = CacheManager();
-
-  Future<Uri> initBaseUrl() async {
-    final baseUrl = (await Store.getString(PrefKeys.baseUrl))?.trim();
-    final apiBase = (baseUrl == null || baseUrl.isEmpty)
-        ? defaultApiBase
-        : baseUrl;
-    _base = Uri.parse(apiBase.endsWith('/') ? apiBase : '$apiBase/');
-    final sbase = (await Store.getString(PrefKeys.videoUrl))?.trim();
-    streambase = sbase != null && sbase.isNotEmpty
-        ? sbase
-              .split(';')
-              .map((e) => e.trim())
-              .where((e) => e.isNotEmpty)
-              .map((e) => e.endsWith('/') ? e : '$e/')
-              .join(';')
-        : defaultStreamBase;
-    _ready = true;
-    return _base;
+  Future<ServiceConfig> get config async {
+    final current = _config ??= ServiceConfig.load();
+    try {
+      return await current;
+    } catch (_) {
+      if (identical(_config, current)) _config = null;
+      rethrow;
+    }
   }
 
   Future<void> reloadConfig() async {
-    _ready = false;
-    cache.clear();
-    await initBaseUrl();
+    final next = await ServiceConfig.load();
+    _config = Future.value(next);
+    _cache.clear();
   }
 
-  Future<dynamic> mostPopularVideos({
+  Future<PageData> mostPopularVideos({
     String regionCode = 'HK',
     int videoCategoryId = 1,
     int maxResults = 30,
-  }) => get('videos', {
+    bool refresh = false,
+  }) => _get('videos', {
     'chart': 'mostPopular',
     'maxResults': '$maxResults',
     'regionCode': regionCode,
     'videoCategoryId': '$videoCategoryId',
-  });
+  }, refresh: refresh);
 
-  Future<dynamic> videoInfo(String id) => get('videos', {'id': id});
+  Future<PageData> videoInfo(String id) => _get('videos', {'id': id});
 
-  Future<dynamic> search({
+  Future<PageData> search({
     String q = '',
     String pageToken = '',
     String channelId = '',
     String regionCode = '',
     String type = 'video',
     int maxResults = 20,
-  }) => get('search', {
+    bool refresh = false,
+  }) => _get('search', {
     'q': q,
     'type': type,
     'order': q.isNotEmpty ? 'viewCount' : '',
@@ -73,80 +58,57 @@ class _DataApi {
     'regionCode': regionCode,
     'pageToken': pageToken,
     'maxResults': '$maxResults',
-  });
+  }, refresh: refresh);
 
-  Future<dynamic> relatedVideo({
+  Future<PageData> relatedVideo({
     String relatedToVideoId = '',
     String pageToken = '',
     String type = 'video',
     int maxResults = 30,
-  }) => get('search', {
+  }) => _get('search', {
     'type': type,
     'relatedToVideoId': relatedToVideoId,
     'pageToken': pageToken,
     'maxResults': '$maxResults',
   });
 
-  Future<dynamic> channels(String id) => get('channels', {'id': id});
+  Future<PageData> channels(String id) => _get('channels', {'id': id});
 
-  Future<dynamic> playlistsInChannel({
+  Future<PageData> playlistsInChannel({
     String channelId = '',
     String pageToken = '',
     int maxResults = 20,
-  }) => get('playlists', {
+    bool refresh = false,
+  }) => _get('playlists', {
     'channelId': channelId,
     'maxResults': '$maxResults',
     'pageToken': pageToken,
-  });
+  }, refresh: refresh);
 
-  Future<dynamic> playlistItems({
+  Future<PageData> playlistItems({
     String playlistId = '',
     String pageToken = '',
     int maxResults = 30,
-  }) => get('playlistItems', {
+    bool refresh = false,
+  }) => _get('playlistItems', {
     'playlistId': playlistId,
     'maxResults': '$maxResults',
     'pageToken': pageToken,
-  });
+  }, refresh: refresh);
 
-  Future<Uri> buildUrl(String uri, Map<String, dynamic> params) async {
-    if (!_ready) await initBaseUrl();
-    params.removeWhere((key, value) => value == null || '$value'.isEmpty);
-    return Uri(
-      scheme: _base.scheme,
-      host: _base.host,
-      port: _base.port,
-      path: '${_trimSlash(_base.path)}/$uri',
-      queryParameters: params.map((k, v) => MapEntry(k, '$v')),
+  Future<PageData> _get(
+    String path,
+    Map<String, String> params, {
+    bool refresh = false,
+  }) async {
+    final target = serviceUrl((await config).apiBase, path, {
+      for (final entry in params.entries)
+        if (entry.value.isNotEmpty) entry.key: entry.value,
+    });
+    return _cache.get(
+      target.toString(),
+      () async => PageData.fromJson(await getJson(_client, target)),
+      refresh: refresh,
     );
   }
-
-  Future<dynamic> get(String uri, Map<String, Object> params) async {
-    final target = await buildUrl(uri, params);
-    final key = target.toString();
-    final cached = cache.get(key);
-    if (cached != null) return cached;
-    const timeout = Duration(seconds: 15);
-    final req = await client.getUrl(target);
-    final res = await req.close().timeout(timeout);
-    if (res.statusCode != HttpStatus.ok) {
-      await res.drain<void>();
-      throw Exception('request $uri error, status ${res.statusCode}');
-    }
-    final body = await res.transform(utf8.decoder).join().timeout(timeout);
-    final data = jsonDecode(body);
-    cache.set(key, data);
-    return data;
-  }
-}
-
-final api = _DataApi();
-
-String _trimSlash(String path) {
-  if (path.isEmpty) return '';
-  var p = path;
-  while (p.endsWith('/')) {
-    p = p.substring(0, p.length - 1);
-  }
-  return p;
 }

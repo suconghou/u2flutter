@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../api/index.dart';
 import '../../stream/http.dart';
 import '../../utils/data_helper.dart';
 import '../../utils/video_info.dart';
@@ -93,58 +92,67 @@ class _PlayPageState extends State<PlayPage> {
           )
         : const SizedBox(height: 2);
 
-    Future fn() => api.relatedVideo(relatedToVideoId: videoId);
-
     return Scaffold(
       appBar: AppBar(title: Text(title), actions: [RightMenu(videoId, cid)]),
-      body: ListView(
-        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-        children: [
-          AspectRatio(aspectRatio: 16 / 9, child: player),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                channelLink,
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text('发布于$pubTime'),
-                    Text(
-                      dur,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                    Text(count),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          if (desc.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Text(
-                desc,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+      body: CustomScrollView(
+        slivers: [
+          SliverList.list(
+            children: [
+              AspectRatio(aspectRatio: 16 / 9, child: player),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-            child: Text('相关视频', style: Theme.of(context).textTheme.titleMedium),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    channelLink,
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (pubTime.isNotEmpty) Text('发布于$pubTime'),
+                        Text(
+                          dur,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                        Text(count),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (desc.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Text(
+                    desc,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                child: Text(
+                  '相关视频',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
           ),
-          VideoListBuilder(fn),
-          const SizedBox(height: 24),
+          RelatedVideos(videoId, key: ValueKey(videoId)),
+          SliverToBoxAdapter(
+            child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
+          ),
         ],
       ),
     );
@@ -161,12 +169,40 @@ class RightMenu extends StatefulWidget {
 }
 
 class _RightMenuState extends State<RightMenu> {
-  late Future<List<Set<String>>> _future = myFav();
+  late Future<({bool video, bool channel})> _future = _favorites();
 
-  Future<List<Set<String>>> myFav() async => [
-    await getFavVIds(),
-    await getFavCIds(),
-  ];
+  Future<({bool video, bool channel})> _favorites() async {
+    final videoId = widget.videoId;
+    final channelId = widget.cid;
+    final (videos, channels) = await (getFavVIds(), getFavCIds()).wait;
+    return (
+      video: videos.contains(videoId),
+      channel: channels.contains(channelId),
+    );
+  }
+
+  Future<void> _toggleFavorite({
+    required bool channel,
+    required bool saved,
+  }) async {
+    try {
+      if (channel) {
+        await (saved ? delFavCIds : addFavCIds)(widget.cid);
+      } else {
+        await (saved ? delFavVIds : addFavVIds)(widget.videoId);
+      }
+    } catch (_) {
+      if (mounted) toast('更新收藏失败');
+      return;
+    }
+    if (!mounted) return;
+    toast(
+      channel ? (saved ? '已取消收藏此频道' : '已收藏此频道') : (saved ? '已取消收藏' : '已加入收藏'),
+    );
+    setState(() {
+      _future = _favorites();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -189,34 +225,19 @@ class _RightMenuState extends State<RightMenu> {
             icon: const Icon(Icons.error_outline),
           );
         }
-        final vids = snapshot.data![0];
-        final cids = snapshot.data![1];
-        final hasFav = vids.contains(widget.videoId);
-        final hasFavCid = cids.contains(widget.cid);
+        final hasFav = snapshot.data!.video;
+        final hasFavCid = snapshot.data!.channel;
         return PopupMenuButton<VideoAction>(
-          onSelected: (result) async {
-            switch (result) {
-              case VideoAction.dlna:
-                await showDlnaDeviceSheet(context, videoId: widget.videoId);
-                return;
-              case VideoAction.fav:
-                if (hasFav) {
-                  await delFavVIds(widget.videoId);
-                  toast('已取消收藏');
-                } else {
-                  await addFavVIds(widget.videoId);
-                  toast('已加入收藏');
-                }
-              case VideoAction.favchannel:
-                if (hasFavCid) {
-                  await delFavCIds(widget.cid);
-                  toast('已取消收藏此频道');
-                } else {
-                  await addFavCIds(widget.cid);
-                  toast('已收藏此频道');
-                }
-            }
-            if (mounted) setState(() => _future = myFav());
+          onSelected: (result) => switch (result) {
+            VideoAction.dlna => showDlnaDeviceSheet(
+              context,
+              videoId: widget.videoId,
+            ),
+            VideoAction.fav => _toggleFavorite(channel: false, saved: hasFav),
+            VideoAction.favchannel => _toggleFavorite(
+              channel: true,
+              saved: hasFavCid,
+            ),
           },
           itemBuilder: (_) => [
             const PopupMenuItem(value: VideoAction.dlna, child: Text('投屏助手')),
