@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/index.dart';
 import '../../model/video.dart';
+import '../tv/tv.dart';
+import '../tv/video_grid.dart';
 import 'video_grid.dart';
 
 class RelatedVideos extends StatefulWidget {
@@ -26,6 +28,7 @@ class _RelatedVideosState extends State<RelatedVideos> {
         if (snapshot.hasError) {
           return SliverToBoxAdapter(
             child: TextButton(
+              autofocus: TvScope.of(context),
               onPressed: () => setState(() {
                 _future = _load();
               }),
@@ -39,6 +42,10 @@ class _RelatedVideosState extends State<RelatedVideos> {
           );
         }
         final items = snapshot.data!.items;
+        if (items.isEmpty) {
+          return const SliverToBoxAdapter(child: Center(child: Text('暂无相关视频')));
+        }
+        if (TvScope.of(context)) return TvVideoGrid(items, autofocus: true);
         return SliverList.builder(
           itemCount: items.length,
           itemBuilder: (context, index) =>

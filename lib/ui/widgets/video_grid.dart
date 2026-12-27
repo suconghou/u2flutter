@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../model/video.dart';
 import '../../utils/video_info.dart';
+import '../tv/tv.dart';
+import '../tv/video_grid.dart';
 import 'img_loader.dart';
 
 class VideoGrid extends StatelessWidget {
@@ -10,6 +12,7 @@ class VideoGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (TvScope.of(context)) return TvVideoGrid(items);
     final font = MediaQuery.textScalerOf(context).scale(12);
     return SliverPadding(
       padding: const EdgeInsets.all(10),

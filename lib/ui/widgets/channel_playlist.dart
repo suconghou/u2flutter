@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../model/video.dart';
 import '../../utils/video_info.dart';
+import '../tv/tv.dart';
+import '../tv/video_grid.dart';
 import 'img_loader.dart';
 import 'video_grid.dart';
 
@@ -11,6 +13,9 @@ class ChannelPlayList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (TvScope.of(context)) {
+      return TvVideoGrid(items, collection: TvCollection.playlists);
+    }
     return SliverPadding(
       padding: const EdgeInsets.all(10),
       sliver: SliverList.builder(

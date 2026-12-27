@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../api/index.dart';
 import '../../model/video.dart';
 import '../../utils/data_helper.dart';
+import '../tv/tv.dart';
+import '../tv/video_grid.dart';
 import '../utils/toast.dart';
-import '../widgets/video_grid.dart';
 import '../widgets/async_body.dart';
+import '../widgets/video_grid.dart';
 import 'paged_state.dart';
 
 class SearchPageDelegate extends SearchDelegate<Map> {
@@ -162,9 +164,12 @@ class _ResultPageState extends State<ResultPage> with PagedListMixin {
   @override
   Widget build(BuildContext context) => pagedBody(
     emptyText: '无结果',
-    sliverBuilder: (items) => SliverList.builder(
-      itemCount: items.length,
-      itemBuilder: (context, i) => buildSingleVideoItem(context, items[i]),
-    ),
+    sliverBuilder: (items) => TvScope.of(context)
+        ? TvVideoGrid(items, autofocus: true)
+        : SliverList.builder(
+            itemCount: items.length,
+            itemBuilder: (context, i) =>
+                buildSingleVideoItem(context, items[i]),
+          ),
   );
 }

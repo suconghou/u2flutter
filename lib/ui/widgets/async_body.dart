@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../tv/tv.dart';
 import '../utils/toast.dart';
 
 class AsyncBody<T> extends StatefulWidget {
@@ -51,6 +52,7 @@ class _AsyncBodyState<T> extends State<AsyncBody<T>> {
                     ),
                   ),
                 TextButton(
+                  autofocus: TvScope.of(context),
                   onPressed: widget.onRetry ?? () => toast('${snapshot.error}'),
                   child: Text(widget.showError ? '重试' : '加载失败，点击重试'),
                 ),

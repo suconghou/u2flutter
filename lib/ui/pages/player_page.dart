@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../tv/player.dart';
+import '../tv/tv.dart';
 import '../utils/toast.dart';
 import '../widgets/video_stream_player.dart';
 
@@ -62,6 +64,18 @@ class _PlayerPageState extends State<PlayerPage> {
       selection: TextSelection.collapsed(offset: value.length),
     );
     _remember(value);
+    if (TvScope.of(context)) {
+      setState(() => _url = value);
+      FocusScope.of(context).unfocus();
+      Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              Scaffold(body: TvPlayer(value, Uri.parse(value).host)),
+        ),
+      );
+      return;
+    }
     if (_url != value) {
       setState(() => _url = value);
       return;
@@ -101,6 +115,7 @@ class _PlayerPageState extends State<PlayerPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tv = TvScope.of(context);
     final player = _url.isEmpty
         ? const ColoredBox(
             color: Colors.black,
@@ -110,7 +125,7 @@ class _PlayerPageState extends State<PlayerPage> {
           )
         : VideoStreamPlayer(_url, '', key: ValueKey(_url));
 
-    if (MediaQuery.orientationOf(context) == Orientation.landscape) {
+    if (!tv && MediaQuery.orientationOf(context) == Orientation.landscape) {
       return Scaffold(
         resizeToAvoidBottomInset: false,
         body: SizedBox.expand(child: player),
@@ -129,32 +144,39 @@ class _PlayerPageState extends State<PlayerPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(height: playerHeight, child: player),
+              if (!tv) SizedBox(height: playerHeight, child: player),
               Expanded(
                 child: ListView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: EdgeInsets.only(
+                    left: tv ? constraints.maxWidth * .12 : 0,
+                    right: tv ? constraints.maxWidth * .12 : 0,
                     bottom: MediaQuery.paddingOf(context).bottom,
                   ),
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                      child: SegmentedButton<_FrameRatio>(
-                        showSelectedIcon: false,
-                        segments: [
-                          for (final item in _FrameRatio.values)
-                            ButtonSegment(value: item, label: Text(item.label)),
-                        ],
-                        selected: {_ratio},
-                        onSelectionChanged: (value) =>
-                            setState(() => _ratio = value.first),
+                    if (!tv)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: SegmentedButton<_FrameRatio>(
+                          showSelectedIcon: false,
+                          segments: [
+                            for (final item in _FrameRatio.values)
+                              ButtonSegment(
+                                value: item,
+                                label: Text(item.label),
+                              ),
+                          ],
+                          selected: {_ratio},
+                          onSelectionChanged: (value) =>
+                              setState(() => _ratio = value.first),
+                        ),
                       ),
-                    ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                       child: TextField(
                         controller: _urlController,
+                        autofocus: tv,
                         keyboardType: TextInputType.url,
                         textInputAction: TextInputAction.go,
                         autocorrect: false,

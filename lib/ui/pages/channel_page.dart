@@ -19,10 +19,13 @@ class _ChannelPageState extends State<ChannelPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final cid = ModalRoute.of(context)?.settings.arguments as String? ?? '';
+    final argument = ModalRoute.of(context)?.settings.arguments;
+    final cid = argument is String ? argument : '';
     if (_cid != cid) {
       _cid = cid;
-      _future = api.channels(cid);
+      _future = cid.isEmpty
+          ? Future.value(const PageData([]))
+          : api.channels(cid);
     }
   }
 

@@ -1,15 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../model/video.dart';
 import '../../stream/http.dart';
-import '../../utils/data_helper.dart';
+import '../../utils/favorites.dart';
 import '../../utils/video_info.dart';
-import '../utils/toast.dart';
+import '../tv/player.dart';
+import '../tv/tv.dart';
+import '../utils/favorite_actions.dart';
+import '../widgets/async_body.dart';
 import '../widgets/dlna_device_list.dart';
 import '../widgets/video_list_builder.dart';
 import '../widgets/video_stream_player.dart';
-import '../widgets/async_body.dart';
 
-enum VideoAction { fav, dlna, favchannel }
+enum VideoAction { fav, dlna, favchannel, retry }
 
 class PlayPage extends StatefulWidget {
   const PlayPage({super.key});
@@ -43,12 +46,8 @@ class _PlayPageState extends State<PlayPage> {
     final item = _item;
     final videoId = _videoId;
     final title = getVideoTitle(item);
-    final desc = getVideoDesc(item);
-    final pubTime = pubAt(item);
-    final count = viewCount(item);
     final dur = duration(item);
     final cid = getChannelId(item);
-    final ctitle = getChannelTitle(item);
     if (videoId.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: const Text('播放')),
@@ -57,10 +56,14 @@ class _PlayPageState extends State<PlayPage> {
     }
     if (dur == '直播') {
       return Scaffold(
-        appBar: AppBar(title: Text(title), actions: [RightMenu(videoId, cid)]),
+        appBar: AppBar(
+          title: Text(title),
+          actions: [RightMenu(videoId, cid, key: ValueKey((videoId, cid)))],
+        ),
         body: const EmptyTip('暂不支持直播'),
       );
     }
+    final tv = TvScope.of(context);
     final player = AsyncBody<String>(
       key: _playerKey,
       future: _mpd!,
@@ -68,13 +71,24 @@ class _PlayPageState extends State<PlayPage> {
       onRetry: () => setState(() {
         _mpd = LocalStreamProxy.instance.mpdUrl(videoId);
       }),
-      builder: (url) => VideoStreamPlayer(url, title, key: ValueKey(url)),
+      builder: (url) => tv
+          ? TvPlayer(
+              url,
+              title,
+              item: item is VideoItem ? item : null,
+              key: ValueKey(url),
+            )
+          : VideoStreamPlayer(url, title, key: ValueKey(url)),
     );
 
-    if (MediaQuery.orientationOf(context) == Orientation.landscape) {
+    if (tv || MediaQuery.orientationOf(context) == Orientation.landscape) {
       return Scaffold(body: SizedBox.expand(child: player));
     }
 
+    final desc = getVideoDesc(item);
+    final pubTime = pubAt(item);
+    final count = viewCount(item);
+    final ctitle = getChannelTitle(item);
     final channelLink = cid.isNotEmpty && ctitle.isNotEmpty
         ? InkWell(
             onTap: () =>
@@ -93,7 +107,10 @@ class _PlayPageState extends State<PlayPage> {
         : const SizedBox(height: 2);
 
     return Scaffold(
-      appBar: AppBar(title: Text(title), actions: [RightMenu(videoId, cid)]),
+      appBar: AppBar(
+        title: Text(title),
+        actions: [RightMenu(videoId, cid, key: ValueKey((videoId, cid)))],
+      ),
       body: CustomScrollView(
         slivers: [
           SliverList.list(
@@ -169,38 +186,25 @@ class RightMenu extends StatefulWidget {
 }
 
 class _RightMenuState extends State<RightMenu> {
-  late Future<({bool video, bool channel})> _future = _favorites();
+  late Future<FavoriteStatus?> _future;
+  final _changes = Listenable.merge([Favorites.videos, Favorites.channels]);
 
-  Future<({bool video, bool channel})> _favorites() async {
-    final videoId = widget.videoId;
-    final channelId = widget.cid;
-    final (videos, channels) = await (getFavVIds(), getFavCIds()).wait;
-    return (
-      video: videos.contains(videoId),
-      channel: channels.contains(channelId),
-    );
+  @override
+  void initState() {
+    super.initState();
+    _future = readFavoriteStatus(widget.videoId, widget.cid);
+    _changes.addListener(_reload);
   }
 
-  Future<void> _toggleFavorite({
-    required bool channel,
-    required bool saved,
-  }) async {
-    try {
-      if (channel) {
-        await (saved ? delFavCIds : addFavCIds)(widget.cid);
-      } else {
-        await (saved ? delFavVIds : addFavVIds)(widget.videoId);
-      }
-    } catch (_) {
-      if (mounted) toast('更新收藏失败');
-      return;
-    }
-    if (!mounted) return;
-    toast(
-      channel ? (saved ? '已取消收藏此频道' : '已收藏此频道') : (saved ? '已取消收藏' : '已加入收藏'),
-    );
+  @override
+  void dispose() {
+    _changes.removeListener(_reload);
+    super.dispose();
+  }
+
+  void _reload() {
     setState(() {
-      _future = _favorites();
+      _future = readFavoriteStatus(widget.videoId, widget.cid);
     });
   }
 
@@ -219,37 +223,45 @@ class _RightMenuState extends State<RightMenu> {
             ),
           );
         }
-        if (snapshot.hasError) {
-          return IconButton(
-            onPressed: () => toast('${snapshot.error}'),
-            icon: const Icon(Icons.error_outline),
-          );
-        }
-        final hasFav = snapshot.data!.video;
-        final hasFavCid = snapshot.data!.channel;
+        final saved = snapshot.data;
+        final hasFav = saved?.video ?? false;
+        final hasFavCid = saved?.channel ?? false;
         return PopupMenuButton<VideoAction>(
           onSelected: (result) => switch (result) {
+            VideoAction.retry => _reload(),
             VideoAction.dlna => showDlnaDeviceSheet(
               context,
               videoId: widget.videoId,
             ),
-            VideoAction.fav => _toggleFavorite(channel: false, saved: hasFav),
-            VideoAction.favchannel => _toggleFavorite(
-              channel: true,
-              saved: hasFavCid,
+            VideoAction.fav => toggleFavorite(
+              Favorites.videos,
+              widget.videoId,
+              hasFav,
+            ),
+            VideoAction.favchannel => toggleFavorite(
+              Favorites.channels,
+              widget.cid,
+              hasFavCid,
             ),
           },
           itemBuilder: (_) => [
             const PopupMenuItem(value: VideoAction.dlna, child: Text('投屏助手')),
-            PopupMenuItem(
-              value: VideoAction.fav,
-              child: Text(hasFav ? '取消收藏此视频' : '收藏此视频'),
-            ),
-            PopupMenuItem(
-              value: VideoAction.favchannel,
-              enabled: widget.cid.isNotEmpty,
-              child: Text(hasFavCid ? '取消收藏此频道' : '收藏此频道'),
-            ),
+            if (saved == null)
+              const PopupMenuItem(
+                value: VideoAction.retry,
+                child: Text('收藏加载失败，重试'),
+              )
+            else ...[
+              PopupMenuItem(
+                value: VideoAction.fav,
+                child: Text(hasFav ? '取消收藏此视频' : '收藏此视频'),
+              ),
+              PopupMenuItem(
+                value: VideoAction.favchannel,
+                enabled: widget.cid.isNotEmpty,
+                child: Text(hasFavCid ? '取消收藏此频道' : '收藏此频道'),
+              ),
+            ],
           ],
         );
       },

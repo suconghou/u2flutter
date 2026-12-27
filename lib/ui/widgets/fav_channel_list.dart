@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/index.dart';
 import '../../model/video.dart';
-import '../../utils/data_helper.dart';
+import '../../utils/favorites.dart';
 import '../../utils/video_info.dart';
 import 'favorite_list.dart';
 
@@ -11,9 +11,8 @@ class FavChannelList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FavoriteList(
-    ids: getFavCIds,
+    favorites: Favorites.channels,
     fetch: api.channels,
-    remove: delFavCIds,
     itemBuilder: (context, item) => _ChannelCard(item: item),
     padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 5),
   );
